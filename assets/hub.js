@@ -14,6 +14,7 @@
   let initPromise = null;
   let refreshTimer = null;
   const syncListeners = new Set();
+  const localGameProgress = new Map();
 
   // ---------- Game Registry ----------
   // To add a new game, drop a new HTML file under /games/ and add an entry here.
@@ -62,6 +63,16 @@
     },
 
     // Early Elementary (ages 5-7)
+    {
+      id: 'year-one-practice',
+      title: 'Year 1 Practice',
+      subject: 'Revision',
+      icon: '📝',
+      tagline: 'Daily questions and skill checks',
+      ageGroups: ['early-elem'],
+      path: 'games/year-one-practice.html',
+      accent: '#174f3b',
+    },
     {
       id: 'counting-adventure',
       title: 'Counting Adventure',
@@ -578,7 +589,17 @@
   }
 
   // ---------- Progress API ----------
+  function registerLocalGameProgress(gameId, source) {
+    localGameProgress.set(gameId, source);
+  }
+
+  function getGameAttempts(profileId, gameId) {
+    return localGameProgress.get(gameId)?.attempts(profileId) ?? null;
+  }
+
   function getProgress(profileId, gameId) {
+    const local = localGameProgress.get(gameId)?.progress(profileId);
+    if (local) return local;
     ensureProfileBuckets(profileId);
     return state.progress[profileId][gameId] || { plays: 0, bestScore: 0, totalSeconds: 0, lastPlayed: null };
   }
@@ -906,6 +927,8 @@
   }
 
   function resetProgress(profileId) {
+    const profiles = profileId ? [profileId] : state.profiles.map(profile => profile.id);
+    localGameProgress.forEach(source => profiles.forEach(id => source.reset(id)));
     if (profileId) {
       state.progress[profileId] = {};
     } else {
@@ -1069,7 +1092,7 @@
     // per-game config
     getGameConfig, setGameConfig,
     // progress
-    getProgress, recordPlay, resetProgress,
+    getProgress, getGameAttempts, registerLocalGameProgress, recordPlay, resetProgress,
     // session
     startSession, endSession,
     // quiz

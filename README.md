@@ -47,3 +47,15 @@ Only merge to `main` and deploy production after preview approval.
 ## Caveat
 
 The preview flow is strong for UI, route, and basic API verification, but it is not a perfect production twin for durable storage or long-lived realtime/socket behavior.
+
+## Year 1 practice planner on the local network
+
+Set `OPENAI_API_KEY` in the ignored `.env.local` file. Set `YEAR_ONE_PLANNER_PIN` to a 6–12 digit planner code in `.data/year-one-planner.env`. Start the Express server with both files:
+
+```sh
+PORT=3080 node --env-file=.env.local --env-file=.data/year-one-planner.env server/server.js
+```
+
+Open `/parent.html#year-one` in the browser used for practice. Unlock the Parent Dashboard, enter the planner code on the Year 1 tab, and draft a set after attempting some objective questions. Approved sets are available right away on that device. The API receives counts per skill and never receives written answers.
+
+Year 1 Practice uses the active GameHub child profile. The Parent Dashboard’s Year 1 tab includes the practice report and Question Bank. Assign any older unassigned sessions or plans to the appropriate child in the browser where they were saved. Year 1 attempt details and their contribution to Overview and Progress are derived from that browser’s history.

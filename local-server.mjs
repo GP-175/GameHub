@@ -8,13 +8,17 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = __dirname;
 const DATA_DIR = path.join(ROOT, '.data');
 const PORT = Number(process.env.GAMEHUB_PORT || 8787);
+const STATIC_PAGES = new Set(['index.html', 'parent.html', 'sw.js', 'manifest.webmanifest']);
+const STATIC_FOLDERS = new Set(['assets', 'games', 'uploads']);
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.json': 'application/json; charset=utf-8',
   '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.m4a': 'audio/mp4',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
   '.jpeg': 'image/jpeg'
@@ -62,34 +66,54 @@ async function handleState(req, res, url) {
 }
 
 async function serveStatic(req, res, url) {
-  let pathname = decodeURIComponent(url.pathname);
-  if (pathname === '/') pathname = '/index.html';
-  const filePath = path.normalize(path.join(ROOT, pathname));
-  if (!filePath.startsWith(ROOT)) {
-    return json(res, 403, { error: 'forbidden' });
-  }
+  const pathname = decodeURIComponent(url.pathname);
+  const segments = pathname === '/' ? ['index.html'] : pathname.slice(1).split('/');
+  const [first] = segments;
+  const isPage = segments.length === 1 && STATIC_PAGES.has(first);
+  const isAsset = segments.length > 1 && STATIC_FOLDERS.has(first) &&
+    segments.every(segment => segment && !segment.startsWith('.'));
+  if (!isPage && !isAsset) return json(res, 404, { error: 'not_found' });
+  const filePath = path.join(ROOT, ...segments);
 
   try {
     const info = await stat(filePath);
     if (info.isDirectory()) {
       const indexPath = path.join(filePath, 'index.html');
-      return streamFile(indexPath, res);
+      return streamFile(indexPath, req, res);
     }
-    return streamFile(filePath, res);
+    return streamFile(filePath, req, res, info.size);
   } catch {
     res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' });
     res.end('Not found');
   }
 }
 
-function streamFile(filePath, res) {
+function streamFile(filePath, req, res, size) {
   const ext = path.extname(filePath).toLowerCase();
   const headers = { 'content-type': MIME[ext] || 'application/octet-stream' };
-  if (ext === '.html' || ext === '.js' || ext === '.css' || ext === '.json' || ext === '.webmanifest') {
+  if (ext === '.html' || ext === '.js' || ext === '.mjs' || ext === '.css' || ext === '.json' || ext === '.webmanifest') {
     headers['cache-control'] = 'no-store';
   }
-  res.writeHead(200, headers);
-  createReadStream(filePath).pipe(res);
+  let range;
+  if (ext === '.m4a') {
+    headers['accept-ranges'] = 'bytes';
+    headers['content-length'] = size;
+    const match = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || '');
+    if (match && (match[1] || match[2])) {
+      const start = match[1] ? Number(match[1]) : Math.max(0,size-Number(match[2]));
+      const end = match[1] && match[2] ? Math.min(size-1,Number(match[2])) : size-1;
+      if (start > end || start >= size) {
+        res.writeHead(416,{...headers,'content-length':0,'content-range':'bytes */' + size});
+        return res.end();
+      }
+      range = {start,end};
+      headers['content-length'] = end-start+1;
+      headers['content-range'] = `bytes ${start}-${end}/${size}`;
+    }
+  }
+  res.writeHead(range ? 206 : 200,headers);
+  if (req.method === 'HEAD') return res.end();
+  createReadStream(filePath,range).pipe(res);
 }
 
 async function readStateRecord() {
