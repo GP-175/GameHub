@@ -1,0 +1,97 @@
+.year-one-report { max-width: 920px; }
+.year-one-report .panel {
+  padding: clamp(16px, 3vw, 24px);
+  border-radius: 14px;
+  border: 1px solid var(--border-solid);
+  background: var(--bg-card);
+}
+#year-one-overview > .panel { margin-bottom: 20px; }
+.year-one-report .section { margin-top: 16px; }
+.year-one-report .stack { display: grid; gap: 12px; }
+.year-one-report h1 { font-size: 1.7rem; line-height: 1.2; }
+.year-one-report h2 { font-size: 1.15rem; }
+.year-one-report h3 { font-size: 1rem; margin-top: 8px; }
+.year-one-report p, .year-one-report li, .year-one-report dd { line-height: 1.5; }
+.year-one-report .muted { color: var(--text-muted); }
+.year-one-report .eyebrow { font-weight: 800; font-size: .87rem; }
+.year-one-report .actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.year-one-report button, .year-one-report select, .year-one-report input, .year-one-report textarea { font: inherit; }
+.year-one-report button {
+  min-height: 44px; padding: 8px 14px; border: 1px solid var(--border-solid);
+  border-radius: 9px; background: var(--bg-card); color: var(--text); cursor: pointer;
+  font-weight: 700; touch-action: manipulation;
+}
+.year-one-report button:hover { border-color: var(--accent); }
+.year-one-report button:disabled { opacity: .58; cursor: default; }
+.year-one-report button.primary { background: var(--accent); color: white; border-color: var(--accent); }
+.year-one-report button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-dim); }
+.year-one-report :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.year-one-report label { font-weight: 700; }
+.year-one-report select, .year-one-report input, .year-one-report textarea {
+  width: 100%; min-height: 44px; border: 1px solid var(--border-solid);
+  border-radius: 9px; background: var(--bg); color: var(--text); padding: 9px 12px;
+}
+.year-one-report .summary-grid, .year-one-card-details {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(135px,100%),1fr)); gap: 8px;
+}
+.year-one-report .summary-grid { grid-template-columns: repeat(auto-fit,minmax(min(95px,100%),1fr)); }
+.year-one-card-details > div, .year-one-report .summary-grid > p {
+  background: var(--bg); border: 1px solid var(--border-solid); padding: 10px; border-radius: 9px;
+}
+.year-one-card-details dt { font-weight: 700; font-size: .82rem; margin-bottom: 4px; }
+.year-one-card-details dd { overflow-wrap: anywhere; }
+.year-one-card-details span { display: block; font-size: .86rem; }
+.year-one-report .summary-grid strong { display: block; font-size: 1.35rem; }
+.year-one-report .planner, .year-one-report .plan-card, .year-one-report .working-summary, .year-one-report .marking-queue {
+  border-radius: 11px; padding: 14px; border: 1px solid var(--border-solid);
+}
+.year-one-report .planner, .year-one-report .working-summary, .year-one-report .marking-queue { background: var(--bg); }
+.year-one-report .planner input { max-width: 220px; }
+.year-one-report .plan-card { background: var(--bg-card); }
+.year-one-report .plan-card ul, .year-one-report .working-issues { padding-left: 1.25rem; }
+.year-one-report .plan-card > .quiet { justify-self: start; }
+.year-one-report .result-item, .year-one-report .details { padding: 11px 0; border-top: 1px solid var(--border-solid); }
+.year-one-report .result-item p { overflow-wrap: anywhere; }
+.year-one-report .result-item .actions { margin-top: 6px; }
+.year-one-report .details summary { padding: 6px 0; font-weight: 700; cursor: pointer; }
+.year-one-report .good { color: #4ade80; }
+.year-one-report .needs { color: #fca5a5; }
+.year-one-report .pending { color: #fbbf24; }
+[data-theme="light"] .year-one-report .good { color: #17683f; }
+[data-theme="light"] .year-one-report .needs { color: #9e2d2d; }
+[data-theme="light"] .year-one-report .pending { color: #73520d; }
+.year-one-report .working-summary dl div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; padding: 3px 0; }
+.year-one-report .working-summary dd { font-weight: 750; }
+.year-one-report .marking-queue ul { list-style: none; display: grid; gap: 8px; }
+.year-one-report .marking-queue li {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  border-top: 1px solid var(--border-solid); padding-top: 8px;
+}
+.year-one-report .marking-queue li span { display: block; font-size: .85rem; }
+.year-one-report .passage { white-space: pre-line; margin-bottom: 6px; }
+.year-one-report .year-one-nav { margin-bottom: 12px; }
+.year-one-report .year-one-profile { width: min(100%,260px); }
+.year-one-report .year-one-profile label, .question-bank-filters label { display: block; margin-bottom: 4px; }
+.year-one-report .question-bank-filters { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(220px,100%),1fr)); gap: 10px; }
+.year-one-report .bank-topic { display: grid; gap: 5px; }
+.year-one-report .bank-topic h2 { margin: 8px 0; }
+.year-one-report .bank-topic summary { white-space: pre-line; overflow-wrap: anywhere; }
+.year-one-report .bank-topic summary span { display: block; padding-left: 14px; font-size: .85rem; font-weight: 500; }
+.year-one-report .bank-answer { padding: 5px 4px 0; }
+
+.custom-fields { min-width: 0; margin: 0; border: 0; padding: 0; }
+.custom-fields legend { margin-block-end: 10px; }
+.custom-grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,180px),1fr)); gap: 12px; }
+.custom-fields input, .custom-fields select, .custom-fields textarea { width: 100%; }
+.custom-fields #custom-pin { max-width: 15rem; }
+.custom-preview { display: grid; gap: 10px; padding-inline-start: 24px; }
+.custom-preview > li { display: list-item; padding: 12px; list-style: decimal; overflow-wrap: anywhere; }
+.custom-preview b { white-space: pre-line; }
+.custom-preview p { margin-block: 4px; }
+.custom-editor { margin-block: 10px; }
+.custom-status { font-weight: 700; }
+.custom-topic-row { min-width: 0; margin: 0; padding: 12px; border: 1px solid var(--border); border-radius: 12px; }
+.custom-topic-row legend { margin: 0; padding-inline: 5px; font-weight: 700; }
+.custom-topic-info { justify-content: space-between; }
+.custom-passage { margin-block: 4px 12px; }
+.custom-passage .passage { white-space: pre-line; }

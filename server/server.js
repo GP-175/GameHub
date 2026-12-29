@@ -9,6 +9,8 @@ const express = require('express');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 const { calculateQuestionPoints, rankPlayers } = require('./scoring');
+const { mountYearOnePlanner } = require('./year-one-planner');
+const { mountYearOneCustom } = require('./year-one-custom');
 
 const ROOT = path.resolve(__dirname, '..');
 const DB_PATH = process.env.GP_HOOT_DB_PATH
@@ -715,6 +717,8 @@ const io = new Server(server, {
 });
 
 app.use(express.json({ limit: '8mb' }));
+mountYearOnePlanner(app, rateLimit);
+mountYearOneCustom(app, rateLimit);
 app.use('/assets', express.static(path.join(ROOT, 'assets')));
 app.use('/games', express.static(path.join(ROOT, 'games')));
 app.use('/uploads', express.static(UPLOAD_ROOT, {

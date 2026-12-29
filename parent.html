@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/styles.css" />
+<link rel="stylesheet" href="assets/year-one/report.css" />
 <script>window.GAMEHUB_API_BASE = window.location.origin;</script>
 <script>
   // Pre-paint theme to avoid flash. Default: dark for parent, light for kids.
@@ -28,6 +29,7 @@
   })();
 </script>
 <script src="assets/hub.js" defer></script>
+<script src="assets/year-one/hub-progress.mjs" type="module"></script>
 
 <style>
 /* ── Reset for parent dashboard ── */
@@ -438,6 +440,12 @@ body {
   display: flex; align-items: center; gap: 12px;
   padding: 10px 0; border-bottom: 1px solid var(--border);
 }
+button.attempt-row {
+  width: 100%; text-align: left; font: inherit; color: var(--text);
+  background: none; border: none; border-bottom: 1px solid var(--border); cursor: pointer;
+}
+button.attempt-row:hover, button.attempt-row:focus-visible { background: var(--bg-hover); }
+.attempt-open { color: var(--text-muted); }
 .attempt-row:last-child { border-bottom: none; }
 .attempt-icon {
   width: 34px; height: 34px; border-radius: 10px;
@@ -459,6 +467,7 @@ body {
   color: var(--text-muted); margin-top: 12px; cursor: pointer;
   text-decoration: none;
 }
+button.view-all-link { font-family: inherit; margin: 0; padding: 8px; border: 0; background: none; }
 .view-all-link:hover { color: var(--accent); }
 
 /* Games table */
@@ -768,9 +777,13 @@ body {
 }
 @media (max-width: 700px) {
   .sidebar { display: none; }
+  .tab-nav { overflow-x: auto; padding-inline: 12px; }
+  .tab-btn { flex-shrink: 0; }
+  .content-area { padding: 16px; }
   .stats-row { grid-template-columns: repeat(2, 1fr); }
 }
 </style>
+<link rel="stylesheet" href="assets/year-one/visuals.css">
 </head>
 <body>
 
@@ -854,6 +867,7 @@ body {
       <button class="tab-btn active" data-tab="overview">Overview</button>
       <button class="tab-btn" data-tab="kids">Kids</button>
       <button class="tab-btn" data-tab="progress">Progress</button>
+      <button class="tab-btn" data-tab="year-one">Year 1</button>
       <button class="tab-btn" data-tab="library">Library</button>
       <button class="tab-btn" data-tab="settings">Settings</button>
     </div>
@@ -867,6 +881,7 @@ body {
           <div class="overview-hero-title">Welcome back 👋</div>
           <div class="overview-hero-sub">Here's what your kids have been up to</div>
         </div>
+        <div id="year-one-overview" class="year-one-report"></div>
         <div class="overview-cards" id="overview-kid-cards"></div>
       </div>
 
@@ -898,6 +913,10 @@ body {
         <div id="progress-content">
           <p style="color:var(--text-muted);padding:40px 0;text-align:center;">Select a kid from the sidebar to view their progress.</p>
         </div>
+      </div>
+
+      <div class="tab-panel" id="tab-year-one">
+        <div id="year-one-report" class="year-one-report"></div>
       </div>
 
       <!-- ─── LIBRARY ─── -->
@@ -959,7 +978,7 @@ body {
             <div class="settings-row">
               <div>
                 <div class="settings-row-label">Reset all progress</div>
-                <div class="settings-row-sub">Clears scores and time played for every kid. Profiles are kept.</div>
+                <div class="settings-row-sub">Clears scores and time played for every kid, including saved Year 1 practice in this browser. Profiles are kept.</div>
               </div>
               <button class="btn-remove" id="reset-all">Reset all</button>
             </div>
@@ -979,6 +998,12 @@ body {
 let currentKidId = null;
 let activeFilter = '7d';
 let activeDefaultsTab = 'early-elem';
+let activeTab = location.hash === '#year-one' ? 'year-one' : 'overview';
+let yearOneProgress;
+let yearOneLoading;
+let requestedYearOneAttempt = new URLSearchParams(location.search).get('attempt') || '';
+let allAttemptsProfile = null;
+const requestedChild = new URLSearchParams(location.search).get('child');
 
 const COLOR_PALETTE = [
   '#ef476f', '#fb923c', '#ffd166', '#22c55e', '#06d6a0',
@@ -1032,6 +1057,7 @@ function showView(id) {
   ['view-lock', 'view-dash'].forEach(v => {
     document.getElementById(v).classList.toggle('hidden', v !== id);
   });
+  if (id === 'view-lock') yearOneProgress?.lock();
 }
 
 function applyThemeIcons() {
@@ -1141,8 +1167,11 @@ function renderDashboard() {
   // Auto-select first kid for progress tab
   const profiles = Hub.getProfiles();
   if (profiles.length > 0) {
-    selectKid(profiles[0].id);
+    const preferred = currentKidId || requestedChild || Hub.getActiveProfile()?.id;
+    const profile = profiles.find(p => p.id === preferred) || profiles[0];
+    selectKid(profile.id, false);
   }
+  switchTab(activeTab);
 }
 
 // ─────────────────────────────────────────
@@ -1180,7 +1209,7 @@ function renderSidebar() {
   };
 }
 
-function selectKid(pid) {
+function selectKid(pid, openProgress = true) {
   currentKidId = pid;
   // Update sidebar active state
   document.querySelectorAll('.sidebar-kid').forEach(el => {
@@ -1188,7 +1217,8 @@ function selectKid(pid) {
   });
   renderProgressTab(pid);
   // Switch to progress tab
-  switchTab('progress');
+  if (openProgress && activeTab !== 'year-one') switchTab('progress');
+  else if (openProgress) refreshYearOne();
 }
 
 // ─────────────────────────────────────────
@@ -1196,13 +1226,76 @@ function selectKid(pid) {
 // ─────────────────────────────────────────
 function bindTabNav() {
   document.querySelectorAll('.tab-btn').forEach(btn => {
-    btn.addEventListener('click', () => switchTab(btn.dataset.tab));
+    btn.onclick = () => switchTab(btn.dataset.tab);
   });
 }
 
-function switchTab(tabId) {
+function switchTab(tabId, focus = '') {
+  const changed = activeTab !== tabId;
+  activeTab = tabId;
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
   document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === `tab-${tabId}`));
+  if (changed) document.querySelector('.content-area').scrollTop = 0;
+  refreshYearOne(focus);
+}
+
+function refreshYearOne(focus = '') {
+  if ($('view-dash').classList.contains('hidden')) return;
+  if (yearOneProgress) {
+    try {
+      const children = Hub.getProfiles();
+      const child = children.find(kid => kid.id === currentKidId) || children[0] || null;
+      const sessionId = activeTab === 'year-one' ? requestedYearOneAttempt : '';
+      yearOneProgress.refresh({showReport:activeTab === 'year-one',focus:focus || (sessionId ? 'report' : ''),child,children,sessionId});
+      if (sessionId) requestedYearOneAttempt = '';
+    } catch {
+      const message = '<p class="muted">Year 1 progress is unavailable in this browser.</p>';
+      $('year-one-overview').innerHTML = message;
+      $('year-one-report').innerHTML = message;
+    }
+    return;
+  }
+  if (yearOneLoading) return;
+  $('year-one-report').textContent = 'Loading Year 1 progress…';
+  yearOneLoading = Promise.all([
+    import('./assets/year-one/report.mjs'),
+    import('./assets/year-one/storage.mjs'),
+  ]).then(([{mountYearOneReport},{isPracticeStorageKey}]) => {
+    yearOneProgress = mountYearOneReport($('year-one-overview'),$('year-one-report'), {
+      onOpen:focus => switchTab('year-one',focus),
+      onSelectProfile:id => { selectKid(id,false); refreshYearOne(); },
+      onDataChange:refreshDashboardTotals,
+      notify:window.toast,
+    });
+    window.addEventListener('storage',event => {
+      if (!isPracticeStorageKey(event.key) || $('view-dash').classList.contains('hidden')) return;
+      if (event.key?.startsWith('gamehub.year-one-practice.v1.') && event.oldValue && event.newValue) {
+        try {
+          const before = JSON.parse(event.oldValue);
+          const after = JSON.parse(event.newValue);
+          if (before?.status === 'draft' && after?.status === 'draft' && before.profileId === after.profileId) return;
+        } catch {
+          // Refresh from valid records if another tab changed an unreadable entry.
+        }
+      }
+      refreshDashboardTotals();
+      refreshYearOne();
+    });
+    window.addEventListener('pageshow',() => {
+      refreshDashboardTotals();
+      refreshYearOne();
+    });
+    refreshYearOne();
+  }).catch(() => {
+    $('year-one-report').textContent = 'Could not load Year 1 progress. Refresh to try again.';
+  }).finally(() => {yearOneLoading = null;});
+}
+
+function refreshDashboardTotals() {
+  if ($('view-dash').classList.contains('hidden')) return;
+  renderOverview();
+  renderSidebar();
+  if (currentKidId) renderProgressTab(currentKidId);
 }
 
 // ─────────────────────────────────────────
@@ -1292,14 +1385,13 @@ function renderProgressTab(pid) {
   const bestSubject = subjectAvgs[0] || null;
   const needsWork = subjectAvgs[subjectAvgs.length - 1] || null;
 
-  // Recent attempts (last 6 played games)
-  const recent = progresses
-    .filter(x => x.pr.lastPlayed)
-    .sort((a, b) => new Date(b.pr.lastPlayed) - new Date(a.pr.lastPlayed))
-    .slice(0, 6);
+  const attemptsForKid = progresses.flatMap(({game,pr}) => {
+    const attempts = Hub.getGameAttempts(p.id,game.id);
+    if (attempts) return attempts.map(attempt => ({game,...attempt}));
+    return pr.lastPlayed ? [{game,playedAt:pr.lastPlayed,seconds:pr.totalSeconds,score:pr.bestScore || null}] : [];
+  }).sort((a,b) => b.playedAt.localeCompare(a.playedAt));
 
-  // Heatmap data
-  const heatmap = generateHeatmap(p, progresses);
+  const heatmap = generateHeatmap(p.id,progresses);
 
   const container = $('progress-content');
   container.innerHTML = `
@@ -1354,7 +1446,7 @@ function renderProgressTab(pid) {
     <div class="two-col" style="margin-bottom:16px;">
       <div class="panel-card">
         <div class="panel-header">
-          <div class="panel-title">Mastery heatmap</div>
+          <div class="panel-title">Practice activity</div>
           <div class="panel-legend">
             Less
             <div class="legend-squares">
@@ -1372,23 +1464,13 @@ function renderProgressTab(pid) {
 
       <div class="panel-card">
         <div class="panel-header">
-          <div class="panel-title">Recent attempts</div>
-          <a class="view-all-link" onclick="void(0)" style="margin-top:0;">view all →</a>
+          <div class="panel-title" id="attempts-heading">${allAttemptsProfile === pid ? 'All attempts' : 'Recent attempts'}</div>
+          ${attemptsForKid.length ? `<button type="button" class="view-all-link" id="attempts-toggle" aria-controls="attempts-list"
+            aria-expanded="${allAttemptsProfile === pid}">${allAttemptsProfile === pid ? 'Show recent' : 'View all'}</button>` : ''}
         </div>
-        ${recent.length > 0 ? recent.map(({ game: g, pr }) => {
-          const score = pr.bestScore || 0;
-          const scoreClass = score >= 85 ? 'score-green' : score >= 70 ? 'score-orange' : 'score-red';
-          const when = pr.lastPlayed ? relativeDate(pr.lastPlayed) : '—';
-          return `
-            <div class="attempt-row">
-              <div class="attempt-icon" style="background:${g.accent || '#3730a3'}22;color:${g.accent || '#7c3aed'}">${g.icon}</div>
-              <div class="attempt-info">
-                <div class="attempt-game">${escapeHtml(g.title)}</div>
-                <div class="attempt-when">${when} · ${formatDur(pr.totalSeconds)}</div>
-              </div>
-              <div class="attempt-score ${scoreClass}">${score > 0 ? score + '%' : '—'}</div>
-            </div>`;
-        }).join('') : '<p style="color:var(--text-muted);font-size:.85rem;padding:16px 0;">No games played yet.</p>'}
+        <div id="attempts-list" aria-labelledby="attempts-heading">
+          ${renderAttemptRows(allAttemptsProfile === pid ? attemptsForKid : attemptsForKid.slice(0,6))}
+        </div>
       </div>
     </div>
 
@@ -1418,8 +1500,41 @@ function renderProgressTab(pid) {
     </div>
   `;
 
+  const toggle = $('attempts-toggle');
+  if (toggle) toggle.onclick = () => {
+    allAttemptsProfile = allAttemptsProfile === pid ? null : pid;
+    const expanded = allAttemptsProfile === pid;
+    $('attempts-heading').textContent = expanded ? 'All attempts' : 'Recent attempts';
+    toggle.textContent = expanded ? 'Show recent' : 'View all';
+    toggle.setAttribute('aria-expanded',String(expanded));
+    $('attempts-list').innerHTML = renderAttemptRows(expanded ? attemptsForKid : attemptsForKid.slice(0,6));
+  };
+  $('attempts-list').onclick = event => {
+    const attempt = event.target.closest('[data-year-one-attempt]');
+    if (!attempt) return;
+    requestedYearOneAttempt = attempt.dataset.yearOneAttempt;
+    switchTab('year-one','report');
+  };
+
   renderGamesTable(pid, 'enabled');
   bindGamesFilterTabs(pid);
+}
+
+function renderAttemptRows(attempts) {
+  if (!attempts.length) return '<p style="color:var(--text-muted);font-size:.85rem;padding:16px 0;">No games played yet.</p>';
+  return attempts.map(({game,id,title,playedAt,seconds,score}) => {
+    const scoreClass = score === null ? '' : score >= 85 ? 'score-green' : score >= 70 ? 'score-orange' : 'score-red';
+    const link = game.id === 'year-one-practice' && id;
+    const row = `
+      <span class="attempt-icon" style="background:${game.accent || '#3730a3'}22;color:${game.accent || '#7c3aed'}" aria-hidden="true">${game.icon}</span>
+      <span class="attempt-info">
+        <span class="attempt-game">${escapeHtml(game.title)}</span>
+        <span class="attempt-when" style="display:block">${title ? escapeHtml(title) + ' · ' : ''}${relativeDate(playedAt)}${seconds ? ' · ' + formatDur(seconds) : ''}</span>
+      </span>
+      <span class="attempt-score ${scoreClass}">${score === null ? '—' : score + '%'}</span>
+      ${link ? '<span class="attempt-open" aria-hidden="true">→</span>' : ''}`;
+    return link ? `<button type="button" class="attempt-row" data-year-one-attempt="${escapeHtml(id)}">${row}</button>` : `<div class="attempt-row">${row}</div>`;
+  }).join('');
 }
 
 function renderGamesTable(pid, filter) {
@@ -1447,7 +1562,7 @@ function renderGamesTable(pid, filter) {
         </td>
         <td class="game-row-subject">${escapeHtml(g.subject)}</td>
         <td style="color:var(--text-muted)">${pr.plays || 0}</td>
-        <td style="color:${scoreColor};font-weight:700">${score > 0 ? score + '%' : '—'}</td>
+        <td style="color:${scoreColor};font-weight:700">${(pr.gradedPlays ?? Number(score > 0)) > 0 ? score + '%' : '—'}</td>
         <td style="color:var(--text-muted)">${formatDur(pr.totalSeconds)}</td>
         <td>
           <label class="toggle-switch">
@@ -1487,25 +1602,21 @@ function goPlayAs(pid) {
 // ─────────────────────────────────────────
 // HEATMAP
 // ─────────────────────────────────────────
-function generateHeatmap(profile, progresses) {
-  const totalPlays = progresses.reduce((s, x) => s + (x.pr.plays || 0), 0);
-  const activityBias = Math.min(totalPlays / 15, 0.75);
-  const cells = [];
-  const now = new Date();
-
-  for (let i = 97; i >= 0; i--) {
-    const d = new Date(now);
-    d.setDate(d.getDate() - i);
-    // Deterministic "random" from profile id + day
-    const seed = (profile.id.charCodeAt(3) || 7) * 31 + d.getDate() * 7 + d.getMonth() * 13 + d.getFullYear();
-    const r = ((seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
-    let level = 0;
-    if (r < activityBias * 0.9) {
-      level = r < activityBias * 0.2 ? 4 : r < activityBias * 0.4 ? 3 : r < activityBias * 0.6 ? 2 : 1;
+function generateHeatmap(profileId, progresses) {
+  const countByDate = new Map();
+  for (const {game,pr} of progresses) {
+    const attempts = Hub.getGameAttempts(profileId,game.id);
+    const dates = attempts ? attempts.map(attempt => attempt.playedAt) : pr.lastPlayed ? [pr.lastPlayed] : [];
+    for (const iso of dates) {
+      const day = practiceDay(new Date(iso));
+      countByDate.set(day,(countByDate.get(day) || 0)+1);
     }
-    cells.push({ d, level });
   }
-  return cells;
+  const now = Date.now();
+  return Array.from({length:98},(_,i) => {
+    const d = new Date(now - (97-i)*86400000);
+    return {d,level:Math.min(4,countByDate.get(practiceDay(d)) || 0)};
+  });
 }
 
 function renderHeatmap(cells) {
@@ -1726,7 +1837,7 @@ function bindSettings() {
   };
 
   $('reset-all').onclick = () => {
-    if (confirm('Reset ALL progress for every kid? This cannot be undone.')) {
+    if (confirm('Reset all progress, including saved Year 1 practice in this browser, for every kid? This cannot be undone.')) {
       Hub.resetProgress();
       renderDashboard();
       toast('All progress reset');
@@ -1858,22 +1969,22 @@ function renderRemoteSyncStatus() {
 // ─────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────
+const practiceCalendar = new Intl.DateTimeFormat('sv-SE',{timeZone:'Africa/Accra',year:'numeric',month:'2-digit',day:'2-digit'});
+const practiceDay = date => practiceCalendar.format(date);
+
 function getKidStreakDays(pid) {
-  const qs = Hub.getQuizState(pid);
-  if (qs.streak > 0) return qs.streak;
-  // Fallback: check if any game was played recently
-  const games = Hub.GAMES;
-  let lastPlayed = null;
-  games.forEach(g => {
-    const pr = Hub.getProgress(pid, g.id);
-    if (pr.lastPlayed) {
-      const d = new Date(pr.lastPlayed);
-      if (!lastPlayed || d > lastPlayed) lastPlayed = d;
-    }
+  const days = new Set();
+  Hub.GAMES.forEach(game => {
+    const attempts = Hub.getGameAttempts(pid,game.id);
+    const progress = Hub.getProgress(pid,game.id);
+    const dates = attempts ? attempts.map(attempt => attempt.playedAt) : progress.lastPlayed ? [progress.lastPlayed] : [];
+    for (const date of dates) days.add(practiceDay(new Date(date)));
   });
-  if (!lastPlayed) return 0;
-  const daysDiff = Math.floor((Date.now() - lastPlayed.getTime()) / 86400000);
-  return daysDiff <= 1 ? 1 : 0;
+  const now = Date.now();
+  const first = days.has(practiceDay(new Date(now))) ? 0 : 1;
+  let streak = 0;
+  while (days.has(practiceDay(new Date(now - (first+streak)*86400000)))) streak++;
+  return Math.max(streak,Hub.getQuizState(pid).streak || 0);
 }
 
 function relativeDate(isoStr) {

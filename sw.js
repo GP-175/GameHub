@@ -4,7 +4,7 @@
  * the kid has visited at least once. Bump CACHE_VERSION when
  * you change any asset so browsers pick up the new copy.
  * ========================================================== */
-const CACHE_VERSION = 'gamehub-v36';
+const CACHE_VERSION = 'gamehub-v59';
 const CORE_ASSETS = [
   './',
   './index.html',
@@ -26,6 +26,32 @@ const CORE_ASSETS = [
   './games/shape-sorter.html',
   './games/animal-friends.html',
   './games/counting-adventure.html',
+  './games/year-one-practice.html',
+  './assets/year-one/style.css',
+  './assets/year-one/app.mjs',
+  './assets/year-one/practice.mjs',
+  './assets/year-one/planner.mjs',
+  './assets/year-one/working.mjs',
+  './assets/year-one/storage.mjs',
+  './assets/year-one/format.mjs',
+  './assets/year-one/report.mjs',
+  './assets/year-one/custom-builder.mjs',
+  './assets/year-one/custom-questions.mjs',
+  './assets/year-one/custom-api.mjs',
+  './assets/year-one/report.css',
+  './assets/year-one/visuals.css',
+  './assets/year-one/bank-view.mjs',
+  './assets/year-one/hub-progress.mjs',
+  './assets/year-one/questions.mjs',
+  './assets/year-one/robotics.mjs',
+  './assets/year-one/robotics-walking.png',
+  './assets/year-one/robotics-fan.png',
+  './assets/year-one/robotics-carousel.png',
+  './assets/year-one/robotics-circuit.png',
+  './assets/year-one/high-frequency-words.mjs',
+  './assets/year-one/geography.mjs',
+  './assets/year-one/geography-visuals.mjs',
+  './assets/year-one/geography-world.png',
   './games/spelling-bee.html',
   './games/letter-hunt.html',
   './games/science-sorter.html',
@@ -96,6 +122,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(req.url);
   const sameOrigin = url.origin === self.location.origin;
+  // Let the browser request byte ranges directly when playing spelling audio.
+  if (sameOrigin && url.pathname.includes('/assets/year-one/dictation/')) return;
   const isDynamicRoute =
     url.pathname.startsWith('/api/') ||
     url.pathname.startsWith('/socket.io/') ||
