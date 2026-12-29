@@ -107,7 +107,7 @@
       title: 'World Explorer',
       subject: 'Geography',
       icon: '🌍',
-      tagline: 'Discover the world',
+      tagline: 'Spin the 3D globe · continents, seas & countries',
       ageGroups: ['early-elem'],
       path: 'games/world-explorer.html',
       accent: '#8338ec',
